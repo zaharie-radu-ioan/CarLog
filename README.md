@@ -21,21 +21,21 @@ Sample data used across all stages:
 2. RCA Dacia Logan, done, rca
 3. Rovinietă Dacia Logan, active, rovinieta
 
-Since stage 6 the data lives in `frontend/db.json`: 2 cars and 8 deadlines
-(overdue, due soon, ok and done, for every type).
+Since stage 9 the data lives in the Express server, in `backend/src/data.js`: 2 cars and 8 deadlines
+(overdue, due soon, ok and done, for every type). It is kept in memory and resets when the server restarts.
 
 ## How to run
 
 ```
-cd frontend
-npm install
-npm run api   # terminal 1, http://localhost:3001
-npm run dev   # terminal 2, http://localhost:5173
+cd backend && npm install && npm run dev     # terminal 1, http://localhost:3001
+cd frontend && npm install && npm run dev    # terminal 2, http://localhost:5173
 ```
 
 Then open the address printed in the terminal (http://localhost:5173).
 Pages: `/` (deadlines), `/reminders/:id` (one deadline), `/about`; any other address shows the app's 404 page.
-The API address can be changed with `VITE_API_URL` (see `frontend/.env.example`).
+The API address can be changed with `VITE_API_URL` (see `frontend/.env.example`), and the server
+port and allowed origin with `PORT` and `CORS_ORIGIN` (see `backend/.env.example`).
+`http://localhost:3001/health` answers `{ "status": "ok" }` when the API is running.
 The Stage 1 and Stage 2 versions are in `mockup/`: open `mockup/index.html` in a browser, and the console (F12) for the data logic.
 
 ## AI usage
@@ -49,6 +49,7 @@ The Stage 1 and Stage 2 versions are in `mockup/`: open `mockup/index.html` in a
 | Claude                     | Stage 6: `db.json`, `api.js`, loading/error states, status summary and car filter          |
 | Claude                     | Stage 7: `ReminderForm`, POST/PATCH/DELETE in `api.js`, `tw.json` and `data-testid`        |
 | Claude                     | Stage 8: React Router pages, `Layout`, detail page, splitting `App.css` into CSS Modules   |
+| Claude                     | Stage 9: Express backend (`app.js`, routers, `validation.js`), error message in `api.js`  |
 
 Details per stage: see the ai-log/ folder.
 
@@ -62,7 +63,8 @@ Details per stage: see the ai-log/ folder.
 - [x] Stage 6: data from a mock API
 - [x] Stage 7: form and validation
 - [x] Stage 8: routing and detail page
-- [ ] Stage 9: own backend with Express
+- [x] Stage 9: own backend with Express
+- [ ] Stage 10: MariaDB and full CRUD
 
 ## Stage 1: static mockup
 
@@ -233,11 +235,51 @@ their labels) moved to `src/constants.js`.
 
 | ID    | Requirement | Where | How to check |
 | ----- | ----------- | ----- | ------------ |
-| S8-R1 | header navigation changes page without reload | [`App.jsx#L10-L17`](https://github.com/zaharie-radu-ioan/CarLog/blob/76fae52de4ae992afd12a3c56ea888766f1234e0/frontend/src/App.jsx#L10-L17), [`Layout.jsx#L76-L83`](https://github.com/zaharie-radu-ioan/CarLog/blob/76fae52de4ae992afd12a3c56ea888766f1234e0/frontend/src/components/Layout.jsx#L76-L83) | click the links, watch Network |
-| S8-R2 | click on an item opens its detail page | [`ReminderCard.jsx#L26`](https://github.com/zaharie-radu-ioan/CarLog/blob/76fae52de4ae992afd12a3c56ea888766f1234e0/frontend/src/components/ReminderCard.jsx#L26), [`ReminderDetailPage.jsx`](https://github.com/zaharie-radu-ioan/CarLog/blob/76fae52de4ae992afd12a3c56ea888766f1234e0/frontend/src/pages/ReminderDetailPage.jsx) | click a title |
-| S8-R3 | refresh on the detail URL works; missing id shows an error | [`ReminderDetailPage.jsx#L10-L63`](https://github.com/zaharie-radu-ioan/CarLog/blob/76fae52de4ae992afd12a3c56ea888766f1234e0/frontend/src/pages/ReminderDetailPage.jsx#L10-L63), [`api.js#L24-L26`](https://github.com/zaharie-radu-ioan/CarLog/blob/76fae52de4ae992afd12a3c56ea888766f1234e0/frontend/src/api.js#L24-L26) | refresh `/reminders/1`, open `/reminders/999` |
-| S8-R4 | unknown URL shows the app 404 page | [`App.jsx#L15`](https://github.com/zaharie-radu-ioan/CarLog/blob/76fae52de4ae992afd12a3c56ea888766f1234e0/frontend/src/App.jsx#L15) (`path="*"`), [`NotFoundPage.jsx`](https://github.com/zaharie-radu-ioan/CarLog/blob/76fae52de4ae992afd12a3c56ea888766f1234e0/frontend/src/pages/NotFoundPage.jsx) | open `/ceva` |
-| S8-R5 | each component has its `.module.css`; `index.css` only shared styles | [`src/components`](https://github.com/zaharie-radu-ioan/CarLog/tree/76fae52de4ae992afd12a3c56ea888766f1234e0/frontend/src/components), [`src/pages`](https://github.com/zaharie-radu-ioan/CarLog/tree/76fae52de4ae992afd12a3c56ea888766f1234e0/frontend/src/pages), [`index.css`](https://github.com/zaharie-radu-ioan/CarLog/blob/76fae52de4ae992afd12a3c56ea888766f1234e0/frontend/src/index.css) | read |
-| S8-R6 | `data-testid` from tables 7.3 and 8.2; detail route `/reminders/:id` | [`Layout.jsx#L76`](https://github.com/zaharie-radu-ioan/CarLog/blob/76fae52de4ae992afd12a3c56ea888766f1234e0/frontend/src/components/Layout.jsx#L76), [`ReminderCard.jsx#L13-L61`](https://github.com/zaharie-radu-ioan/CarLog/blob/76fae52de4ae992afd12a3c56ea888766f1234e0/frontend/src/components/ReminderCard.jsx#L13-L61), [`ReminderDetailPage.jsx#L45-L76`](https://github.com/zaharie-radu-ioan/CarLog/blob/76fae52de4ae992afd12a3c56ea888766f1234e0/frontend/src/pages/ReminderDetailPage.jsx#L45-L76), [`NotFoundPage.jsx#L7`](https://github.com/zaharie-radu-ioan/CarLog/blob/76fae52de4ae992afd12a3c56ea888766f1234e0/frontend/src/pages/NotFoundPage.jsx#L7), [`tw.json`](https://github.com/zaharie-radu-ioan/CarLog/blob/76fae52de4ae992afd12a3c56ea888766f1234e0/tw.json) | `querySelector` in the console |
-| S8-R7 | README Stage 8 section + AI log | [`README.md#stage-8-routing-and-detail-page`](./README.md#stage-8-routing-and-detail-page), [`etapa-08.md`](https://github.com/zaharie-radu-ioan/CarLog/blob/76fae52de4ae992afd12a3c56ea888766f1234e0/ai-log/etapa-08.md) | read |
-| S8-R8 | commit "Stage 8" pushed | [`76fae52`](https://github.com/zaharie-radu-ioan/CarLog/commit/76fae52de4ae992afd12a3c56ea888766f1234e0) | commit history |
+| S8-R1 | header navigation changes page without reload | [`App.jsx#L12-L19`](./frontend/src/App.jsx#L12-L19), [`Layout.jsx#L71-L82`](./frontend/src/components/Layout.jsx#L71-L82) | click the links, watch Network |
+| S8-R2 | click on an item opens its detail page | [`ReminderCard.jsx#L26`](./frontend/src/components/ReminderCard.jsx#L26), [`ReminderDetailPage.jsx`](./frontend/src/pages/ReminderDetailPage.jsx) | click a title |
+| S8-R3 | refresh on the detail URL works; missing id shows an error | [`ReminderDetailPage.jsx#L10-L65`](./frontend/src/pages/ReminderDetailPage.jsx#L10-L65), [`api.js#L25-L28`](./frontend/src/api.js#L25-L28) | refresh `/reminders/1`, open `/reminders/999` |
+| S8-R4 | unknown URL shows the app 404 page | [`App.jsx#L17`](./frontend/src/App.jsx#L17) (`path="*"`), [`NotFoundPage.jsx`](./frontend/src/pages/NotFoundPage.jsx) | open `/ceva` |
+| S8-R5 | each component has its `.module.css`; `index.css` only shared styles | [`src/components`](./frontend/src/components), [`src/pages`](./frontend/src/pages), [`index.css`](./frontend/src/index.css) | read |
+| S8-R6 | `data-testid` from tables 7.3 and 8.2; detail route `/reminders/:id` | [`Layout.jsx#L76`](./frontend/src/components/Layout.jsx#L76), [`ReminderCard.jsx#L13-L61`](./frontend/src/components/ReminderCard.jsx#L13-L61), [`ReminderDetailPage.jsx#L45-L76`](./frontend/src/pages/ReminderDetailPage.jsx#L45-L76), [`NotFoundPage.jsx#L7`](./frontend/src/pages/NotFoundPage.jsx#L7), [`tw.json`](./tw.json) | `querySelector` in the console |
+| S8-R7 | README Stage 8 section + AI log | [`README.md#stage-8-routing-and-detail-page`](./README.md#stage-8-routing-and-detail-page), [`etapa-08.md`](./ai-log/etapa-08.md) | read |
+| S8-R8 | commit "Stage 8" pushed | commit `Stage 8: routing and detail page` | commit history |
+
+## Stage 9: own backend
+
+json-server is gone. The API is an Express server in `backend/`, with REST routes for
+`/reminders` (list, read, create, update, delete) and `/cars` (list, read), server side
+validation and CORS. Data is still kept in memory and resets on restart.
+
+- `app.js` builds the app: `cors()`, `express.json()`, the `/health` route, the routers,
+  the 404 for unknown routes and the central error handler. `server.js` only starts it on port 3001.
+- `validation.js` checks every deadline that comes in: the title is required (at most 100 characters),
+  `type` is one of the values from `frontend/src/constants.js`, `carId` belongs to an existing car,
+  `expires` is a real date between 2000 and ten years from now, `done` is a boolean and `notes` is optional text.
+  Only these fields are kept; anything else the client sends (an `id`, for example) is ignored.
+- Errors always come back as `{ "error": "..." }` with the right code (400 for bad data, 404 for a missing
+  item or route), and `api.js` shows that message, so `/reminders/999` says **Reminder not found**.
+
+The routes can be tested without the interface:
+
+```
+curl -s -w '  -> %{http_code}\n' http://localhost:3001/reminders
+curl -s -w '  -> %{http_code}\n' -X POST http://localhost:3001/reminders \
+  -H "Content-Type: application/json" \
+  -d '{"title":"From curl","carId":2,"type":"rca","expires":"2027-05-20"}'
+curl -s -w '  -> %{http_code}\n' -X POST http://localhost:3001/reminders \
+  -H "Content-Type: application/json" -d '{"title":""}'
+curl -s -w '  -> %{http_code}\n' http://localhost:3001/reminders/999
+curl -s -w '  -> %{http_code}\n' -X DELETE http://localhost:3001/reminders/9
+```
+
+Expected codes: 200, 201, 400, 404, 204.
+
+| ID    | Requirement | Where (permalink) | How to check |
+| ----- | ----------- | ----------------- | ------------ |
+| S9-R1 | `npm run dev` in `backend/` starts the API on 3001 | [`package.json`](https://github.com/zaharie-radu-ioan/CarLog/blob/90f032b37ca813f78fa54d99d000e6d09477c909/backend/package.json), [`server.js`](https://github.com/zaharie-radu-ioan/CarLog/blob/90f032b37ca813f78fa54d99d000e6d09477c909/backend/src/server.js) | run it, open `/health` |
+| S9-R2 | all five routes answer with the right codes | [`reminders.js#L24-L64`](https://github.com/zaharie-radu-ioan/CarLog/blob/90f032b37ca813f78fa54d99d000e6d09477c909/backend/src/routes/reminders.js#L24-L64), [`cars.js`](https://github.com/zaharie-radu-ioan/CarLog/blob/90f032b37ca813f78fa54d99d000e6d09477c909/backend/src/routes/cars.js) | curl commands above |
+| S9-R3 | invalid data returns 400 with a clear message | [`validation.js#L19-L81`](https://github.com/zaharie-radu-ioan/CarLog/blob/90f032b37ca813f78fa54d99d000e6d09477c909/backend/src/validation.js#L19-L81) | POST with empty title |
+| S9-R4 | React app works with json-server removed | [`frontend/package.json`](https://github.com/zaharie-radu-ioan/CarLog/blob/90f032b37ca813f78fa54d99d000e6d09477c909/frontend/package.json), [`api.js#L10-L14`](https://github.com/zaharie-radu-ioan/CarLog/blob/90f032b37ca813f78fa54d99d000e6d09477c909/frontend/src/api.js#L10-L14) | stop everything but backend |
+| S9-R5 | no CORS errors in the browser console | [`app.js#L10`](https://github.com/zaharie-radu-ioan/CarLog/blob/90f032b37ca813f78fa54d99d000e6d09477c909/backend/src/app.js#L10) (`cors`) | open console |
+| S9-R6 | README Stage 9 section + AI log | [`README.md#stage-9-own-backend`](./README.md#stage-9-own-backend), [`etapa-09.md`](https://github.com/zaharie-radu-ioan/CarLog/blob/90f032b37ca813f78fa54d99d000e6d09477c909/ai-log/etapa-09.md) | read |
+| S9-R7 | commit "Stage 9" pushed | [`90f032b`](https://github.com/zaharie-radu-ioan/CarLog/commit/90f032b37ca813f78fa54d99d000e6d09477c909) | commit history |
