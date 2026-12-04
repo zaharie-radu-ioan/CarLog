@@ -1,3 +1,4 @@
+import { FUEL_LABELS } from "../constants.js";
 import { daysLeft, relativeDays } from "../utils/dates.js";
 import styles from "./CarFilter.module.css";
 
@@ -33,7 +34,7 @@ export default function CarFilter({ cars, reminders, selected, onSelect }) {
               <span className={styles.name}>{car.name}</span>
               <span className={styles.plate}>{car.plate}</span>
               <span className={styles.meta}>
-                {car.year} · {car.fuel} · {car.km.toLocaleString("ro-RO")} km
+                {car.year} · {FUEL_LABELS[car.fuel]} · {car.km.toLocaleString("ro-RO")} km
               </span>
               <span className={styles.next}>
                 {!next

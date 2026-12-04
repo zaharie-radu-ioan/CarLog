@@ -140,3 +140,31 @@
     margin-bottom: 0.75rem;
   }
 }
+
+/* ---------- Stage 10: edit and delete ---------- */
+
+.actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.edit {
+  padding: 0.4rem 1.25rem;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-on-accent);
+  background: var(--gradient-soft);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.edit:hover {
+  filter: brightness(1.08);
+}
+
+.actionError {
+  margin-top: 1.5rem;
+}

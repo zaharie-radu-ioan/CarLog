@@ -29,11 +29,12 @@ export default function ReminderCard({ reminder, car, onToggle, onDelete }) {
           </h3>
           {/* Global classes (badge) stay as text; module classes are written styles.name */}
           <span className={`badge ${TYPE_BADGES[reminder.type]}`}>{TYPE_LABELS[reminder.type]}</span>
-          {car && (
-            <p className={styles.car}>
-              {car.name}, {car.plate}
-            </p>
-          )}
+          {/* carName and carPlate come with the deadline, from the JOIN on the server */}
+          <p className={styles.car}>
+            {car ? <Link to={`/cars/${car.id}`} className={styles.carLink}>{car.name}</Link> : reminder.carName},{" "}
+            {reminder.carPlate ?? car?.plate}
+            {reminder.cost !== null && reminder.cost !== undefined && ` · ${reminder.cost.toLocaleString("ro-RO")} lei`}
+          </p>
           {reminder.notes && <p className={styles.notes}>{reminder.notes}</p>}
           <p className={styles.date}>
             {reminder.done ? "Done, planned for " : "Expires on "}

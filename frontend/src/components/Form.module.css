@@ -114,3 +114,117 @@ select.field:disabled {
     padding: 1.5rem;
   }
 }
+
+
+/* ---------- Stage 10: shared by ReminderForm, CarForm and DocumentUpload ---------- */
+
+/* Two fields side by side (one under the other on small screens) */
+.row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1.25rem;
+}
+
+/* A label and its field; the first group of a row keeps the label spacing */
+.group {
+  min-width: 0;
+}
+
+.row .group .label {
+  margin-top: 1.75rem;
+}
+
+.row:first-child .group .label {
+  margin-top: 0;
+}
+
+textarea.field {
+  min-height: 6rem;
+  resize: vertical;
+}
+
+/* Small gray text under a field */
+.hint {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+/* Quick buttons that fill the date: "+1 month", "+1 year" */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.chip {
+  padding: 0.3rem 0.85rem;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-accent);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--color-accent);
+}
+
+/* The "Done" checkbox, on one line */
+.checkbox {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.75rem;
+  font-weight: 600;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.checkbox input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--color-accent);
+}
+
+/* "Cancel" under the main button */
+.cancel {
+  display: block;
+  width: 100%;
+  margin-top: 0.75rem;
+  padding: 1rem;
+  background: transparent;
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cancel:hover {
+  background: var(--color-surface-raised);
+}
+
+/* Plain form inside a page section that already has its own box */
+.flat {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+@media (max-width: 700px) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+
+  .row:first-child .group + .group .label {
+    margin-top: 1.75rem;
+  }
+}

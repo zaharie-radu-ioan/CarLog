@@ -1,7 +1,10 @@
 import express from "express";
 import cors from "cors";
+import multer from "multer";
 import carsRouter from "./routes/cars.js";
 import remindersRouter from "./routes/reminders.js";
+import documentsRouter from "./routes/documents.js";
+import { MAX_FILE_SIZE } from "./upload.js";
 
 const app = express();
 
@@ -18,6 +21,7 @@ app.get("/health", (req, res) => {
 
 app.use("/cars", carsRouter);
 app.use("/reminders", remindersRouter);
+app.use("/documents", documentsRouter);
 
 // Unknown route
 app.use((req, res) => {
@@ -26,6 +30,26 @@ app.use((req, res) => {
 
 // Central error handling (Express 5 also sends async errors here)
 app.use((err, req, res, next) => {
+  // Invalid foreign key, e.g. a car_id that does not exist
+  if (err.code === "ER_NO_REFERENCED_ROW_2") {
+    return res.status(400).json({ error: "Car not found" });
+  }
+  // UNIQUE broken: the same plate or VIN twice in your garage
+  if (err.code === "ER_DUP_ENTRY") {
+    const field = err.message.includes("vin") ? "VIN" : "plate";
+    return res.status(409).json({ error: `You already have a car with this ${field}` });
+  }
+  // Upload problems (file too big, too many files)
+  if (err instanceof multer.MulterError) {
+    if (err.code === "LIMIT_FILE_SIZE") {
+      return res.status(413).json({ error: `The file is larger than ${MAX_FILE_SIZE / 1024 / 1024} MB` });
+    }
+    return res.status(400).json({ error: err.message });
+  }
+  // Broken JSON in the body
+  if (err.type === "entity.parse.failed") {
+    return res.status(400).json({ error: "The body is not valid JSON" });
+  }
   console.error(err);
   const status = err.status || 500;
   res.status(status).json({ error: status === 500 ? "Internal error" : err.message });

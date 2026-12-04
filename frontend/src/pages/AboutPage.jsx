@@ -11,7 +11,12 @@ export default function AboutPage() {
         is already done, built step by step during the semester for the Web
         Technologies project.
       </p>
-      <p>Stack: React, Vite, React Router, json-server (later Node.js, Express, MariaDB, Docker).</p>
+      <p>
+        Every car has its own page in the garage: its data (plate, VIN, year, mileage), its deadlines,
+        what was spent on it and its papers (talon, CIV, RCA policy, invoices), uploaded as PDF or photo.
+        A policy with an expiry date can also create the deadline for you.
+      </p>
+      <p>Stack: React, Vite, React Router, Node.js, Express, MariaDB in Docker.</p>
     </section>
   );
 }

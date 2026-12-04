@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import ReminderList from "../components/ReminderList.jsx";
 import StatusSummary from "../components/StatusSummary.jsx";
 import CarFilter from "../components/CarFilter.jsx";
@@ -13,7 +14,7 @@ import {
 import { daysLeft, status } from "../utils/dates.js";
 import styles from "./RemindersPage.module.css";
 
-// The main page ("/"): the form and the list. Same logic as App in stage 7.
+// The main page ("/"): the form and the list of all deadlines, from every car.
 export default function RemindersPage() {
   const [reminders, setReminders] = useState([]);
   const [cars, setCars] = useState([]);
@@ -71,7 +72,7 @@ export default function RemindersPage() {
   // Server first, then state: only what was saved reaches the screen
   async function handleAdd(reminder) {
     const created = await createReminder(reminder); // the server returns the item with its id
-    setReminders((prev) => [...prev, created]);
+    setReminders((prev) => [created, ...prev]);
   }
 
   async function handleToggle(id) {
@@ -98,7 +99,13 @@ export default function RemindersPage() {
       <section className="panel" id="add" aria-labelledby="add-title">
         <h2 className="section-title" id="add-title">Add a deadline</h2>
 
-        <ReminderForm cars={cars} onAdd={handleAdd} />
+        {!loading && cars.length === 0 ? (
+          <p className="empty" data-testid="no-cars">
+            Your garage is empty. <Link to="/garage">Add your first car</Link>, then come back to add its deadlines.
+          </p>
+        ) : (
+          <ReminderForm cars={cars} onSubmit={handleAdd} />
+        )}
       </section>
 
       <section className="panel" id="list" aria-labelledby="list-title">
@@ -122,7 +129,7 @@ export default function RemindersPage() {
         {error && (
           <div className="error" role="alert" data-testid="error">
             <p>
-              Something went wrong: {error}. Is <code>npm run api</code> running?
+              Something went wrong: {error}. Are the database (<code>docker compose up -d</code>) and the backend running?
             </p>
             <button className="btn-retry" type="button" onClick={handleRetry}>
               Try again

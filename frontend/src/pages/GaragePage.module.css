@@ -1,0 +1,49 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+/* Title on the left, "Add a car" on the right */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+.addButton {
+  padding: 0.7rem 1.3rem;
+  font: inherit;
+  font-weight: 700;
+  color: var(--color-on-accent);
+  background: var(--gradient-soft);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 10px 22px -12px var(--color-accent-2);
+}
+
+.addButton:hover {
+  filter: brightness(1.08);
+}
+
+.formBox {
+  margin-bottom: 2rem;
+}
+
+.summary {
+  margin: 0 0 1.5rem;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

@@ -41,7 +41,7 @@ export default function Layout() {
         </span>
         <h1 className={styles.title}>CarLog</h1>
         <p className={styles.description}>
-          Keep track of ITP, RCA, road tax and service for your cars.
+          Your garage: ITP, RCA, road tax, service and the papers of every car.
         </p>
         <button
           className={styles.themeToggle}
@@ -76,6 +76,9 @@ export default function Layout() {
         <nav className={styles.nav} aria-label="Main" data-testid="nav">
           <NavLink to="/" end className={navClass}>
             Deadlines
+          </NavLink>
+          <NavLink to="/garage" className={navClass} data-testid="nav-garage">
+            Garage
           </NavLink>
           <NavLink to="/about" className={navClass}>
             About
