@@ -5,36 +5,48 @@ It is made for car owners who want one list that shows what expires next and wha
 
 ## Data model
 
+Since stage 10 the data lives in MariaDB, in four tables (`database/schema.sql`):
+
+| Table       | Main columns                                                                 | Notes |
+| ----------- | ---------------------------------------------------------------------------- | ----- |
+| `users`     | name, email (unique), password_hash                                          | one demo user until stage 11 |
+| `cars`      | user_id, name, plate, vin, year, fuel (ENUM), km, notes                      | plate and VIN unique per user |
+| `reminders` | user_id, car_id, title, type (ENUM), expires (DATE), done (BOOLEAN), notes, cost | the deadlines |
+| `documents` | user_id, car_id, kind (ENUM), title, valid_until, file_name, mime_type, size, content (MEDIUMBLOB) | scanned papers of a car |
+
+Deleting a user deletes everything of theirs, and deleting a car deletes its deadlines and documents (`ON DELETE CASCADE`).
+
+A deadline as the API sends it:
+
 | Field    | Type         | Notes                                    |
 | -------- | ------------ | ---------------------------------------- |
 | title    | text         | required, max 100 chars                  |
 | done     | boolean      | toggled from the list, default false     |
-| expires  | date         | required, the day the deadline expires   |
+| expires  | date         | required, today or later, at most 10 years ahead |
 | type     | fixed values | itp, rca, rovinieta, revizie             |
-| carId    | relation     | id of a car from `cars` (Dacia Logan, Volkswagen Golf) |
+| carId    | relation     | id of one of your cars; `carName` and `carPlate` come with it (JOIN) |
 | notes    | text         | optional, what was done or what to check |
-| user     | relation     | the owner of the item (from week 11)     |
+| cost     | number       | optional, in lei                         |
 
-Sample data used across all stages:
-
-1. ITP Dacia Logan, active, itp
-2. RCA Dacia Logan, done, rca
-3. Rovinietă Dacia Logan, active, rovinieta
-
-Since stage 9 the data lives in the Express server, in `backend/src/data.js`: 2 cars and 8 deadlines
-(overdue, due soon, ok and done, for every type). It is kept in memory and resets when the server restarts.
+Sample data (`schema.sql`): 2 cars and 8 deadlines. The dates are relative to the day the database is created,
+so there is always something overdue, something due soon and something done.
 
 ## How to run
 
+Needs Node.js and Docker Desktop (started).
+
 ```
-cd backend && npm install && npm run dev     # terminal 1, http://localhost:3001
-cd frontend && npm install && npm run dev    # terminal 2, http://localhost:5173
+cp .env.example .env                      # then change the passwords
+docker compose up -d                      # MariaDB on port 3306
+cd backend && cp .env.example .env        # same DB_USER / DB_PASSWORD / DB_NAME as above
+npm install && npm run dev                # terminal 1, http://localhost:3001
+cd frontend && npm install && npm run dev # terminal 2, http://localhost:5173
 ```
 
-Then open the address printed in the terminal (http://localhost:5173).
-Pages: `/` (deadlines), `/reminders/:id` (one deadline), `/about`; any other address shows the app's 404 page.
-The API address can be changed with `VITE_API_URL` (see `frontend/.env.example`), and the server
-port and allowed origin with `PORT` and `CORS_ORIGIN` (see `backend/.env.example`).
+Then open http://localhost:5173.
+Pages: `/` (all deadlines), `/garage` (the cars), `/cars/:id` (one car: data, deadlines, documents),
+`/reminders/:id` (one deadline, with edit and delete), `/about`; any other address shows the app's 404 page.
+`docker compose down -v` followed by `docker compose up -d` resets the database to the sample data.
 `http://localhost:3001/health` answers `{ "status": "ok" }` when the API is running.
 The Stage 1 and Stage 2 versions are in `mockup/`: open `mockup/index.html` in a browser, and the console (F12) for the data logic.
 
@@ -44,12 +56,14 @@ The Stage 1 and Stage 2 versions are in `mockup/`: open `mockup/index.html` in a
 | -------------------------- | ------------------------------------------------------------------------------------------ |
 | Claude                     | First version of `index.html` and `style.css` (semantic layout, CSS Grid, Flexbox), README, stage 1 |
 | Claude                     | `carlog.js` (data array, functions, console tests)                                        |
+| Claude                     | Stage 3: `App.jsx`, `main.jsx` and `index.html` of the Vite project, stage 1 styles in React |
 | GitHub Copilot (VS Code)   | Stage 4: `ReminderList` and `ReminderCard` components                                     |
 | GitHub Copilot (VS Code)   | Stage 5: local state, toggle/delete events, light/dark theme                               |
 | Claude                     | Stage 6: `db.json`, `api.js`, loading/error states, status summary and car filter          |
 | Claude                     | Stage 7: `ReminderForm`, POST/PATCH/DELETE in `api.js`, `tw.json` and `data-testid`        |
 | Claude                     | Stage 8: React Router pages, `Layout`, detail page, splitting `App.css` into CSS Modules   |
 | Claude                     | Stage 9: Express backend (`app.js`, routers, `validation.js`), error message in `api.js`  |
+| Claude                     | Stage 10: MariaDB schema, Docker Compose, SQL routes, garage and car pages, documents upload, date and car validation |
 
 Details per stage: see the ai-log/ folder.
 
@@ -64,7 +78,8 @@ Details per stage: see the ai-log/ folder.
 - [x] Stage 7: form and validation
 - [x] Stage 8: routing and detail page
 - [x] Stage 9: own backend with Express
-- [ ] Stage 10: MariaDB and full CRUD
+- [x] Stage 10: MariaDB and full CRUD
+- [ ] Stage 11: authentication with JWT
 
 ## Stage 1: static mockup
 
@@ -283,3 +298,53 @@ Expected codes: 200, 201, 400, 404, 204.
 | S9-R5 | no CORS errors in the browser console | [`app.js#L10`](https://github.com/zaharie-radu-ioan/CarLog/blob/90f032b37ca813f78fa54d99d000e6d09477c909/backend/src/app.js#L10) (`cors`) | open console |
 | S9-R6 | README Stage 9 section + AI log | [`README.md#stage-9-own-backend`](./README.md#stage-9-own-backend), [`etapa-09.md`](https://github.com/zaharie-radu-ioan/CarLog/blob/90f032b37ca813f78fa54d99d000e6d09477c909/ai-log/etapa-09.md) | read |
 | S9-R7 | commit "Stage 9" pushed | [`90f032b`](https://github.com/zaharie-radu-ioan/CarLog/commit/90f032b37ca813f78fa54d99d000e6d09477c909) | commit history |
+
+## Stage 10: MariaDB and full CRUD
+
+MariaDB runs in Docker. The data lives in four tables, with foreign keys, ENUM and BOOLEAN columns,
+parameterized queries and a JOIN that brings the car name and plate with every deadline. Data survives
+restarting both the server and the container.
+
+    cp .env.example .env
+    docker compose up -d
+
+What changed besides the database:
+
+- **Full CRUD.** A deadline can be edited and deleted from its detail page; the same form adds and edits.
+- **The garage** (`/garage`): your cars, each with its overdue count, next deadline, documents and money spent
+  (computed in SQL, with `LEFT JOIN` and `GROUP BY`). A car can be added, edited and deleted.
+- **The car page** (`/cars/:id`): the car's data (plate, VIN, year, fuel, mileage), its deadlines with their own
+  add form, and its **documents**: talon, CIV, RCA policy, ITP certificate, invoices, uploaded as PDF/JPG/PNG/WEBP
+  (max 5 MB) and opened in a new tab. A policy with a "valid until" date can also create the deadline for you.
+- **Validation, on both client and server:** a due date cannot be in the past (an already saved overdue date can
+  stay, so it can still be marked done) and is at most 10 years ahead; the plate must be a real Romanian plate
+  (`cj45xyz` becomes `CJ 45 XYZ`, the county code is checked); the VIN has 17 characters without I, O, Q; the
+  mileage cannot go down; the same plate cannot be added twice (409). An upload is checked by its first bytes,
+  not only by the type the browser sends.
+
+The protections can be checked from the terminal:
+
+```
+curl -s -w '  -> %{http_code}\n' -X POST http://localhost:3001/reminders \
+  -H "Content-Type: application/json" -d '{"title":"Lab","carId":99,"type":"rca","expires":"2030-05-20"}'
+curl -s -w '  -> %{http_code}\n' -X POST http://localhost:3001/reminders \
+  -H "Content-Type: application/json" -d '{"title":"Old","carId":1,"type":"rca","expires":"2020-01-01"}'
+curl -s -w '  -> %{http_code}\n' -X POST http://localhost:3001/reminders \
+  -H "Content-Type: application/json" -d "{\"title\":\"x'); DROP TABLE reminders; --\",\"carId\":1,\"type\":\"itp\",\"expires\":\"2030-01-01\"}"
+curl -s -w '  -> %{http_code}\n' "http://localhost:3001/reminders/1%20OR%201=1"
+```
+
+Expected: 400 (car not found), 400 (date in the past), 201 (the title is saved as plain text), 400 (invalid id).
+
+| ID     | Requirement | Where (permalink) | How to check |
+| ------ | ----------- | ----------------- | ------------ |
+| S10-R1 | tables with primary and foreign keys | [`schema.sql#L16-L83`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/database/schema.sql#L16-L83) | read |
+| S10-R2 | data survives server and container restart | [`docker-compose.yml#L16`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/docker-compose.yml#L16) (volume `db_data`) | restart, refresh |
+| S10-R3 | list shows the car name via JOIN | [`reminders.js#L7-L15`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/backend/src/routes/reminders.js#L7-L15) (`SELECT_REMINDER`), [`cars.js#L8-L34`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/backend/src/routes/cars.js#L8-L34) | open the list |
+| S10-R4 | add, edit, toggle, delete from the UI | [`ReminderDetailPage.jsx#L42-L57`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/frontend/src/pages/ReminderDetailPage.jsx#L42-L57), [`ReminderDetailPage.jsx#L175-L180`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/frontend/src/pages/ReminderDetailPage.jsx#L175-L180) | try each |
+| S10-R5 | no SQL built from client values | [`reminders.js`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/backend/src/routes/reminders.js), [`cars.js`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/backend/src/routes/cars.js) (all values go through `?`) | read the queries |
+| S10-R6 | `.env` not on GitHub, app user is not root | [`.gitignore#L23-L25`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/.gitignore#L23-L25), [`backend/.env.example`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/backend/.env.example) | repo file list |
+| S10-R7 | compose up starts the DB, down -v resets it | [`docker-compose.yml`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/docker-compose.yml) | run both |
+| S10-R8 | README Stage 10 section + AI log | [`README.md#stage-10-mariadb-and-full-crud`](./README.md#stage-10-mariadb-and-full-crud), [`etapa-10.md`](./ai-log/etapa-10.md) | read |
+| S10-R9 | commit "Stage 10" pushed | [`88c9633`](https://github.com/zaharie-radu-ioan/CarLog/commit/88c963321c38791d6eb8001940256748494cf7bf) | commit history |
+| extra  | no due dates in the past | [`validation.js#L41-L59`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/backend/src/validation.js#L41-L59), [`ReminderForm.jsx#L171`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/frontend/src/components/ReminderForm.jsx#L171) (`min`) | pick yesterday in the form |
