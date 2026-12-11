@@ -13,7 +13,6 @@ export const pool = mysql.createPool({
   connectionLimit: 10,
 });
 
-export const DEMO_USER_ID = 1;
 
 export async function userOwnsCar(carId, userId) {
   const [rows] = await pool.query("SELECT id FROM cars WHERE id = ? AND user_id = ?", [carId, userId]);

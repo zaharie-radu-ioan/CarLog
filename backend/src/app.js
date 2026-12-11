@@ -4,6 +4,8 @@ import multer from "multer";
 import carsRouter from "./routes/cars.js";
 import remindersRouter from "./routes/reminders.js";
 import documentsRouter from "./routes/documents.js";
+import authRouter from "./routes/auth.js";
+import { requireAuth } from "./middleware/auth.js";
 import { MAX_FILE_SIZE } from "./upload.js";
 
 const app = express();
@@ -19,9 +21,12 @@ app.get("/health", (req, res) => {
   res.json({ status: "ok" });
 });
 
-app.use("/cars", carsRouter);
-app.use("/reminders", remindersRouter);
-app.use("/documents", documentsRouter);
+app.use("/auth", authRouter);
+
+// Everything below needs a valid token: every car, deadline and document belongs to a user
+app.use("/cars", requireAuth, carsRouter);
+app.use("/reminders", requireAuth, remindersRouter);
+app.use("/documents", requireAuth, documentsRouter);
 
 // Unknown route
 app.use((req, res) => {

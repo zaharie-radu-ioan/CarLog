@@ -1,4 +1,3 @@
-
 SET NAMES utf8mb4;
 
 CREATE DATABASE IF NOT EXISTS carlog
@@ -12,7 +11,7 @@ DROP TABLE IF EXISTS reminders;
 DROP TABLE IF EXISTS cars;
 DROP TABLE IF EXISTS users;
 
--- Accounts. Login comes in stage 11; for now there is one demo user.
+-- Accounts. The password is saved only as a bcrypt hash, never as text.
 CREATE TABLE users (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(100) NOT NULL,
@@ -84,13 +83,19 @@ CREATE TABLE documents (
 
 -- ---------- Seed data ----------
 
--- Stage 10: demo user; login comes in stage 11 (the password is not used yet)
-INSERT INTO users (id, name, email, password_hash)
-VALUES (1, 'Demo User', 'demo@carlog.local', 'not-set-until-s11');
+-- Demo users, the password for both is: parola123 (bcrypt hash, cost 10)
+INSERT INTO users (id, name, email, password_hash) VALUES
+  (1, 'Ana Demo', 'ana@carlog.local',
+     '$2b$10$KR01I1UZPTN7pNJ.0ohHcONx8TZ6PxmrnDEwFZltRI1zucpe5MxPS'),
+  (2, 'Bogdan Demo', 'bogdan@carlog.local',
+     '$2b$10$KR01I1UZPTN7pNJ.0ohHcONx8TZ6PxmrnDEwFZltRI1zucpe5MxPS');
 
+-- Different cars and deadlines for each user, so the separation of data can be seen.
+-- Ana (user 1) has cars 1 and 2, Bogdan (user 2) has car 3.
 INSERT INTO cars (id, user_id, name, plate, vin, year, fuel, km, notes) VALUES
   (1, 1, 'Dacia Logan', 'B 123 ABC', 'UU1LSDAAH58123456', 2017, 'petrol', 142300, 'Winter tyres in the garage'),
-  (2, 1, 'Volkswagen Golf', 'CJ 45 XYZ', 'WVWZZZ1KZ6W123456', 2015, 'diesel', 176800, NULL);
+  (2, 1, 'Volkswagen Golf', 'CJ 45 XYZ', 'WVWZZZ1KZ6W123456', 2015, 'diesel', 176800, NULL),
+  (3, 2, 'Skoda Octavia', 'IS 07 BOG', NULL, 2019, 'diesel', 98500, NULL);
 
 
 INSERT INTO reminders (user_id, car_id, title, type, expires, done, notes, cost) VALUES
@@ -103,4 +108,6 @@ INSERT INTO reminders (user_id, car_id, title, type, expires, done, notes, cost)
   (1, 2, 'Rovinietă Volkswagen Golf', 'rovinieta', CURDATE() + INTERVAL 37 DAY, FALSE, NULL, NULL),
   (1, 2, 'ITP Volkswagen Golf', 'itp', CURDATE() + INTERVAL 196 DAY, TRUE, NULL, 210.00),
   (1, 2, 'Timing belt Volkswagen Golf', 'revizie', CURDATE() + INTERVAL 73 DAY, FALSE,
-     'Belt and water pump, due at 180 000 km', NULL);
+     'Belt and water pump, due at 180 000 km', NULL),
+  (2, 3, 'ITP Skoda Octavia', 'itp', CURDATE() + INTERVAL 45 DAY, FALSE, NULL, NULL),
+  (2, 3, 'RCA Skoda Octavia', 'rca', CURDATE() + INTERVAL 5 DAY, FALSE, NULL, NULL);

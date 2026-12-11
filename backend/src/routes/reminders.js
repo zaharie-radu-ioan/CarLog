@@ -1,8 +1,11 @@
 import { Router } from "express";
-import { DEMO_USER_ID, pool, userOwnsCar } from "../db.js";
+import { pool, userOwnsCar } from "../db.js";
 import { parseId, validateReminder } from "../validation.js";
 
 const router = Router();
+
+// Ownership rule: every query filters by req.user.id,
+// the id from the token, never by a user_id sent by the client.
 
 // LEFT JOIN with cars, so every deadline comes with the name and plate of its car.
 // The column aliases (carId, carName...) are the field names the frontend uses.
@@ -31,7 +34,7 @@ async function loadReminder(req, res) {
     res.status(400).json({ error: "Invalid id" });
     return null;
   }
-  const reminder = await getReminder(id, DEMO_USER_ID);
+  const reminder = await getReminder(id, req.user.id);
   if (!reminder) {
     res.status(404).json({ error: "Reminder not found" });
     return null;
@@ -41,7 +44,7 @@ async function loadReminder(req, res) {
 
 // GET /reminders  (optional: ?carId=2 for the deadlines of one car)
 router.get("/", async (req, res) => {
-  const params = [DEMO_USER_ID];
+  const params = [req.user.id];
   let where = "WHERE r.user_id = ?";
   if (req.query.carId !== undefined) {
     const carId = parseId(req.query.carId);
@@ -69,7 +72,7 @@ router.post("/", async (req, res) => {
   if (errors.length > 0) {
     return res.status(400).json({ error: errors.join("; ") });
   }
-  if (!(await userOwnsCar(data.car_id, DEMO_USER_ID))) {
+  if (!(await userOwnsCar(data.car_id, req.user.id))) {
     return res.status(400).json({ error: "Car not found" });
   }
 
@@ -78,7 +81,7 @@ router.post("/", async (req, res) => {
     `INSERT INTO reminders (user_id, car_id, title, type, expires, done, notes, cost)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [
-      DEMO_USER_ID,
+      req.user.id,
       data.car_id,
       data.title,
       data.type,
@@ -89,7 +92,7 @@ router.post("/", async (req, res) => {
     ],
   );
   // Read it back with the JOIN, so the answer also has the car name
-  res.status(201).json(await getReminder(result.insertId, DEMO_USER_ID));
+  res.status(201).json(await getReminder(result.insertId, req.user.id));
 });
 
 // PATCH /reminders/:id (partial update)
@@ -102,7 +105,7 @@ router.patch("/:id", async (req, res) => {
   if (errors.length > 0) {
     return res.status(400).json({ error: errors.join("; ") });
   }
-  if (data.car_id !== undefined && !(await userOwnsCar(data.car_id, DEMO_USER_ID))) {
+  if (data.car_id !== undefined && !(await userOwnsCar(data.car_id, req.user.id))) {
     return res.status(400).json({ error: "Car not found" });
   }
 
@@ -114,16 +117,16 @@ router.patch("/:id", async (req, res) => {
   await pool.query(`UPDATE reminders SET ${set} WHERE id = ? AND user_id = ?`, [
     ...columns.map((col) => data[col]),
     reminder.id,
-    DEMO_USER_ID,
+    req.user.id,
   ]);
-  res.json(await getReminder(reminder.id, DEMO_USER_ID));
+  res.json(await getReminder(reminder.id, req.user.id));
 });
 
 // DELETE /reminders/:id
 router.delete("/:id", async (req, res) => {
   const reminder = await loadReminder(req, res);
   if (!reminder) return;
-  await pool.query("DELETE FROM reminders WHERE id = ? AND user_id = ?", [reminder.id, DEMO_USER_ID]);
+  await pool.query("DELETE FROM reminders WHERE id = ? AND user_id = ?", [reminder.id, req.user.id]);
   res.status(204).end();
 });
 

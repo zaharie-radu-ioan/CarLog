@@ -1,8 +1,11 @@
 import { Router } from "express";
-import { DEMO_USER_ID, pool } from "../db.js";
+import { pool } from "../db.js";
 import { parseId } from "../validation.js";
 
 const router = Router();
+
+// Ownership rule: every query filters by req.user.id,
+// the id from the token, never by a user_id sent by the client.
 
 // Finds a document of the current user, or answers with 400 / 404
 async function loadDocument(req, res, columns) {
@@ -13,7 +16,7 @@ async function loadDocument(req, res, columns) {
   }
   const [rows] = await pool.query(`SELECT ${columns} FROM documents WHERE id = ? AND user_id = ?`, [
     id,
-    DEMO_USER_ID,
+    req.user.id,
   ]);
   if (rows.length === 0) {
     res.status(404).json({ error: "Document not found" });
@@ -41,7 +44,7 @@ router.get("/:id/file", async (req, res) => {
 router.delete("/:id", async (req, res) => {
   const doc = await loadDocument(req, res, "id");
   if (!doc) return;
-  await pool.query("DELETE FROM documents WHERE id = ? AND user_id = ?", [doc.id, DEMO_USER_ID]);
+  await pool.query("DELETE FROM documents WHERE id = ? AND user_id = ?", [doc.id, req.user.id]);
   res.status(204).end();
 });
 

@@ -1,13 +1,11 @@
 import { Router } from "express";
-import { DEMO_USER_ID, pool } from "../db.js";
+import { pool } from "../db.js";
 import { cleanFileName, detectType, uploadFile } from "../upload.js";
 import { parseId, todayISO, validateCar, validateDocument } from "../validation.js";
 
 const router = Router();
 
-// The garage. Every car comes with a short summary of its deadlines and documents.
-// LEFT JOIN keeps the cars that have no deadlines or no documents yet (their counts are 0).
-// The two summaries are grouped in subqueries, so the joins do not multiply the rows.
+
 const SELECT_CAR = `
   SELECT c.id, c.name, c.plate, c.vin, c.year, c.fuel, c.km, c.notes,
          c.created_at AS createdAt,
@@ -56,7 +54,7 @@ async function loadCar(req, res) {
     res.status(400).json({ error: "Invalid id" });
     return null;
   }
-  const car = await getCar(id, DEMO_USER_ID);
+  const car = await getCar(id, req.user.id);
   if (!car) {
     res.status(404).json({ error: "Car not found" });
     return null;
@@ -68,7 +66,7 @@ async function loadCar(req, res) {
 router.get("/", async (req, res) => {
   const [rows] = await pool.query(`${SELECT_CAR} WHERE c.user_id = ? ORDER BY c.name, c.id`, [
     todayISO(),
-    DEMO_USER_ID,
+    req.user.id,
   ]);
   res.json(rows.map(mapCar));
 });
@@ -88,9 +86,9 @@ router.post("/", async (req, res) => {
   const [result] = await pool.query(
     `INSERT INTO cars (user_id, name, plate, vin, year, fuel, km, notes)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [DEMO_USER_ID, data.name, data.plate, data.vin ?? null, data.year, data.fuel, data.km, data.notes ?? null],
+    [req.user.id, data.name, data.plate, data.vin ?? null, data.year, data.fuel, data.km, data.notes ?? null],
   );
-  res.status(201).json(await getCar(result.insertId, DEMO_USER_ID));
+  res.status(201).json(await getCar(result.insertId, req.user.id));
 });
 
 // PATCH /cars/:id (partial update; the mileage can only go up)
@@ -109,16 +107,16 @@ router.patch("/:id", async (req, res) => {
   await pool.query(`UPDATE cars SET ${set} WHERE id = ? AND user_id = ?`, [
     ...columns.map((col) => data[col]),
     car.id,
-    DEMO_USER_ID,
+    req.user.id,
   ]);
-  res.json(await getCar(car.id, DEMO_USER_ID));
+  res.json(await getCar(car.id, req.user.id));
 });
 
 // DELETE /cars/:id (ON DELETE CASCADE also removes its deadlines and documents)
 router.delete("/:id", async (req, res) => {
   const car = await loadCar(req, res);
   if (!car) return;
-  await pool.query("DELETE FROM cars WHERE id = ? AND user_id = ?", [car.id, DEMO_USER_ID]);
+  await pool.query("DELETE FROM cars WHERE id = ? AND user_id = ?", [car.id, req.user.id]);
   res.status(204).end();
 });
 
@@ -137,7 +135,7 @@ router.get("/:id/documents", async (req, res) => {
   if (!car) return;
   const [rows] = await pool.query(
     `${SELECT_DOCUMENT_INFO} WHERE car_id = ? AND user_id = ? ORDER BY created_at DESC, id DESC`,
-    [car.id, DEMO_USER_ID],
+    [car.id, req.user.id],
   );
   res.json(rows);
 });
@@ -163,7 +161,7 @@ router.post("/:id/documents", uploadFile, async (req, res) => {
   const [result] = await pool.query(
     `INSERT INTO documents (user_id, car_id, kind, title, valid_until, file_name, mime_type, size, content)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [DEMO_USER_ID, car.id, data.kind, data.title, data.valid_until, fileName, type, req.file.size, req.file.buffer],
+    [req.user.id, car.id, data.kind, data.title, data.valid_until, fileName, type, req.file.size, req.file.buffer],
   );
   const [rows] = await pool.query(`${SELECT_DOCUMENT_INFO} WHERE id = ?`, [result.insertId]);
   res.status(201).json(rows[0]);

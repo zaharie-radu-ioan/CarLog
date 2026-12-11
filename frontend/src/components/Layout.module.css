@@ -68,12 +68,11 @@
 
 /* Light/dark switch, last column of the header */
 .themeToggle {
-  grid-area: toggle;
   display: grid;
+  flex-shrink: 0;
   place-items: center;
   width: 2.5rem;
   height: 2.5rem;
-  margin-left: 0.75rem;
   padding: 0;
   background: var(--color-surface);
   color: var(--color-text);
@@ -89,6 +88,44 @@
 }
 
 .themeToggle:hover {
+  background: var(--color-surface-raised);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* ---------- Stage 11: user name, logout and theme switch, on the right ---------- */
+
+.actions {
+  grid-area: toggle;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-left: 0.75rem;
+}
+
+.user {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.logout {
+  padding: 0.45rem 1rem;
+  background: transparent;
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.logout:hover {
   background: var(--color-surface-raised);
   border-color: var(--color-accent);
   color: var(--color-accent);
@@ -169,5 +206,10 @@
 
   .main {
     padding: 0 1.25rem;
+  }
+
+  /* On a phone only the button stays; the name is in its tooltip */
+  .user {
+    display: none;
   }
 }
