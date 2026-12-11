@@ -9,7 +9,7 @@ Since stage 10 the data lives in MariaDB, in four tables (`database/schema.sql`)
 
 | Table       | Main columns                                                                 | Notes |
 | ----------- | ---------------------------------------------------------------------------- | ----- |
-| `users`     | name, email (unique), password_hash                                          | one demo user until stage 11 |
+| `users`     | name, email (unique), password_hash                                          | password saved only as a bcrypt hash |
 | `cars`      | user_id, name, plate, vin, year, fuel (ENUM), km, notes                      | plate and VIN unique per user |
 | `reminders` | user_id, car_id, title, type (ENUM), expires (DATE), done (BOOLEAN), notes, cost | the deadlines |
 | `documents` | user_id, car_id, kind (ENUM), title, valid_until, file_name, mime_type, size, content (MEDIUMBLOB) | scanned papers of a car |
@@ -28,8 +28,10 @@ A deadline as the API sends it:
 | notes    | text         | optional, what was done or what to check |
 | cost     | number       | optional, in lei                         |
 
-Sample data (`schema.sql`): 2 cars and 8 deadlines. The dates are relative to the day the database is created,
-so there is always something overdue, something due soon and something done.
+Sample data (`schema.sql`): two demo users with different cars, so the separation of data can be seen.
+Ana has 2 cars and 8 deadlines, Bogdan has 1 car and 2 deadlines (password `parola123` for both).
+The dates are relative to the day the database is created, so there is always something overdue,
+something due soon and something done.
 
 ## How to run
 
@@ -39,11 +41,12 @@ Needs Node.js and Docker Desktop (started).
 cp .env.example .env                      # then change the passwords
 docker compose up -d                      # MariaDB on port 3306
 cd backend && cp .env.example .env        # same DB_USER / DB_PASSWORD / DB_NAME as above
+                                          # and your own JWT_SECRET (see the comment in the file)
 npm install && npm run dev                # terminal 1, http://localhost:3001
 cd frontend && npm install && npm run dev # terminal 2, http://localhost:5173
 ```
 
-Then open http://localhost:5173.
+Then open http://localhost:5173 and log in with `ana@carlog.local` / `parola123`, or create an account.
 Pages: `/` (all deadlines), `/garage` (the cars), `/cars/:id` (one car: data, deadlines, documents),
 `/reminders/:id` (one deadline, with edit and delete), `/about`; any other address shows the app's 404 page.
 `docker compose down -v` followed by `docker compose up -d` resets the database to the sample data.
@@ -64,6 +67,7 @@ The Stage 1 and Stage 2 versions are in `mockup/`: open `mockup/index.html` in a
 | Claude                     | Stage 8: React Router pages, `Layout`, detail page, splitting `App.css` into CSS Modules   |
 | Claude                     | Stage 9: Express backend (`app.js`, routers, `validation.js`), error message in `api.js`  |
 | Claude                     | Stage 10: MariaDB schema, Docker Compose, SQL routes, garage and car pages, documents upload, date and car validation |
+| Claude                     | Stage 11: login with bcrypt and JWT, `requireAuth`, ownership by `req.user.id`, AuthContext, login and register pages |
 
 Details per stage: see the ai-log/ folder.
 
@@ -79,7 +83,8 @@ Details per stage: see the ai-log/ folder.
 - [x] Stage 8: routing and detail page
 - [x] Stage 9: own backend with Express
 - [x] Stage 10: MariaDB and full CRUD
-- [ ] Stage 11: authentication with JWT
+- [x] Stage 11: authentication with JWT
+- [ ] Stage 12: Docker Compose
 
 ## Stage 1: static mockup
 
@@ -348,3 +353,52 @@ Expected: 400 (car not found), 400 (date in the past), 201 (the title is saved a
 | S10-R8 | README Stage 10 section + AI log | [`README.md#stage-10-mariadb-and-full-crud`](./README.md#stage-10-mariadb-and-full-crud), [`etapa-10.md`](./ai-log/etapa-10.md) | read |
 | S10-R9 | commit "Stage 10" pushed | [`88c9633`](https://github.com/zaharie-radu-ioan/CarLog/commit/88c963321c38791d6eb8001940256748494cf7bf) | commit history |
 | extra  | no due dates in the past | [`validation.js#L41-L59`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/backend/src/validation.js#L41-L59), [`ReminderForm.jsx#L171`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/frontend/src/components/ReminderForm.jsx#L171) (`min`) | pick yesterday in the form |
+
+## Stage 11: authentication
+
+Register and login with hashed passwords and JWT. Every car, deadline and document belongs to a user,
+and the user id always comes from the token, never from the request body. Demo accounts:
+ana@carlog.local and bogdan@carlog.local, password parola123.
+
+- **Passwords** are saved only as a bcrypt hash (cost 10). At login the password is compared with the hash,
+  nothing is decrypted. The hash is never sent back to the client.
+- **Tokens:** `POST /auth/login` and `POST /auth/register` (fields `nume`, `email`, `parola`) return a JWT
+  signed with `JWT_SECRET`. The server refuses to start without a secret of at least 32 characters.
+- **Protected routes:** `/cars`, `/reminders` and `/documents` go through `requireAuth`, which checks the
+  `Authorization: Bearer <token>` header. Without a valid token the answer is 401.
+- **Ownership:** every query has `AND user_id = ?` with `req.user.id`. Another user's car, deadline or
+  document answers 404, not 403, so its existence is not confirmed. A `user_id` sent in the body is ignored.
+- **Login errors:** a wrong password and an unknown email get the same message, so nobody can find out
+  which emails have an account. An email used twice at register answers 409.
+- **Frontend:** `AuthContext` keeps the current user, `ProtectedRoute` sends visitors to `/login` and back to
+  the page they asked for, and the token is sent automatically by `api.js` (also when opening a document).
+  After a refresh the session is checked with `GET /auth/me`; an expired token logs you out.
+
+The token is kept in localStorage for simplicity. Any script that runs in the page could read it, which is
+why real apps prefer httpOnly cookies.
+
+The rules can be checked from the terminal:
+
+```
+TOKEN=$(curl -s -X POST localhost:3001/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"ana@carlog.local","parola":"parola123"}' \
+  | node -pe "JSON.parse(require('fs').readFileSync(0)).token")
+
+curl -s -w '  -> %{http_code}\n' localhost:3001/reminders                                     # 401
+curl -s -w '  -> %{http_code}\n' -H "Authorization: Bearer $TOKEN" localhost:3001/reminders    # only Ana's
+curl -s -w '  -> %{http_code}\n' -H "Authorization: Bearer $TOKEN" localhost:3001/reminders/9  # Bogdan's: 404
+curl -s -w '  -> %{http_code}\n' -X DELETE -H "Authorization: Bearer $TOKEN" localhost:3001/reminders/9  # 404
+curl -s -w '  -> %{http_code}\n' -H "Authorization: Bearer $TOKEN" localhost:3001/cars/3       # Bogdan's car: 404
+```
+
+| ID     | Requirement | Where (permalink) | How to check |
+| ------ | ----------- | ----------------- | ------------ |
+| S11-R1 | register creates an account; password stored only as a bcrypt hash | [`routes/auth.js#L28-L54`](./backend/src/routes/auth.js#L28-L54) | `SELECT email, password_hash FROM users` |
+| S11-R2 | wrong login returns 401 with a message that does not say what was wrong | [`routes/auth.js#L57-L73`](./backend/src/routes/auth.js#L57-L73) | wrong password, unknown email |
+| S11-R3 | protected route returns 401 without token | [`app.js#L24-L29`](./backend/src/app.js#L24-L29), [`middleware/auth.js`](./backend/src/middleware/auth.js) | curl without header |
+| S11-R4 | two users see different lists | [`routes/reminders.js#L46-L61`](./backend/src/routes/reminders.js#L46-L61), [`routes/cars.js#L71-L77`](./backend/src/routes/cars.js#L71-L77) (`req.user.id`) | log in as Ana, then Bogdan |
+| S11-R5 | another user's item gives 404 on read, update and delete | [`routes/reminders.js#L31-L44`](./backend/src/routes/reminders.js#L31-L44) (`loadReminder`), [`routes/cars.js#L56-L68`](./backend/src/routes/cars.js#L56-L68) (`loadCar`) | curl with Ana's token on reminder 9 and car 3 |
+| S11-R6 | user_id comes only from req.user.id | [`routes/reminders.js`](./backend/src/routes/reminders.js), [`routes/cars.js`](./backend/src/routes/cars.js), [`routes/documents.js`](./backend/src/routes/documents.js) | search for `DEMO_USER_ID`, `req.body.user_id` |
+| S11-R7 | refresh keeps the session, logout closes it | [`AuthContext.jsx#L18-L26`](./frontend/src/auth/AuthContext.jsx#L18-L26), [`Layout.jsx#L61`](./frontend/src/components/Layout.jsx#L61) | refresh, then Log out |
+| S11-R8 | README Stage 11 section + AI log | [`README.md#stage-11-authentication`](./README.md#stage-11-authentication), [`etapa-11.md`](./ai-log/etapa-11.md) | read |
+| S11-R9 | commit "Stage 11" pushed | [commit history](https://github.com/zaharie-radu-ioan/CarLog/commits/main) | commit history |
