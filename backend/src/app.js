@@ -24,11 +24,13 @@ app.get("/health", (req, res) => {
 
 app.use("/auth", authRouter);
 
+// The categories (deadline types) are the same for everyone, so they need no token
+app.use("/types", typesRouter);
+
 // Everything below needs a valid token: every car, deadline and document belongs to a user
 app.use("/cars", requireAuth, carsRouter);
 app.use("/reminders", requireAuth, remindersRouter);
 app.use("/documents", requireAuth, documentsRouter);
-app.use("/types", requireAuth, typesRouter);
 
 // Unknown route
 app.use((req, res) => {

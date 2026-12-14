@@ -5,13 +5,14 @@ It is made for car owners who want one list that shows what expires next and wha
 
 ## Data model
 
-Since stage 10 the data lives in MariaDB, in four tables (`database/schema.sql`):
+Since stage 10 the data lives in MariaDB, in five tables (`database/schema.sql`):
 
 | Table       | Main columns                                                                 | Notes |
 | ----------- | ---------------------------------------------------------------------------- | ----- |
 | `users`     | name, email (unique), password_hash                                          | password saved only as a bcrypt hash |
 | `cars`      | user_id, name, plate, vin, year, fuel (ENUM), km, notes                      | plate and VIN unique per user |
-| `reminders` | user_id, car_id, title, type (ENUM), expires (DATE), done (BOOLEAN), notes, cost | the deadlines |
+| `types`     | code (unique), name                                                          | categories of a deadline, the same for every user (`GET /types`) |
+| `reminders` | user_id, car_id (optional), title, type (→ types.code), expires (DATE), done (BOOLEAN), notes, cost | the deadlines |
 | `documents` | user_id, car_id, kind (ENUM), title, valid_until, file_name, mime_type, size, content (MEDIUMBLOB) | scanned papers of a car |
 
 Deleting a user deletes everything of theirs, and deleting a car deletes its deadlines and documents (`ON DELETE CASCADE`).
@@ -23,8 +24,8 @@ A deadline as the API sends it:
 | title    | text         | required, max 100 chars                  |
 | done     | boolean      | toggled from the list, default false     |
 | expires  | date         | required, today or later, at most 10 years ahead |
-| type     | fixed values | itp, rca, rovinieta, revizie             |
-| carId    | relation     | id of one of your cars; `carName` and `carPlate` come with it (JOIN) |
+| type     | category     | itp, rca, rovinieta, revizie; `typeName` comes with it (JOIN with `types`) |
+| carId    | relation     | optional, id of one of your cars; `carName` and `carPlate` come with it (JOIN) |
 | notes    | text         | optional, what was done or what to check |
 | cost     | number       | optional, in lei                         |
 
@@ -345,7 +346,7 @@ Expected: 400 (car not found), 400 (date in the past), 201 (the title is saved a
 | ------ | ----------- | ----------------- | ------------ |
 | S10-R1 | tables with primary and foreign keys | [`schema.sql#L16-L83`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/database/schema.sql#L16-L83) | read |
 | S10-R2 | data survives server and container restart | [`docker-compose.yml#L16`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/docker-compose.yml#L16) (volume `db_data`) | restart, refresh |
-| S10-R3 | list shows the car name via JOIN | [`reminders.js#L7-L15`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/backend/src/routes/reminders.js#L7-L15) (`SELECT_REMINDER`), [`cars.js#L8-L34`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/backend/src/routes/cars.js#L8-L34) | open the list |
+| S10-R3 | list shows the category name via JOIN | [`reminders.js#L12-L19`](./backend/src/routes/reminders.js#L12-L19) (`SELECT_REMINDER`, JOIN with `types`), [`routes/types.js`](./backend/src/routes/types.js) (`GET /types`), [`schema.sql`](./database/schema.sql) (table `types`) | open the list, `curl localhost:3001/types` |
 | S10-R4 | add, edit, toggle, delete from the UI | [`ReminderDetailPage.jsx#L42-L57`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/frontend/src/pages/ReminderDetailPage.jsx#L42-L57), [`ReminderDetailPage.jsx#L175-L180`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/frontend/src/pages/ReminderDetailPage.jsx#L175-L180) | try each |
 | S10-R5 | no SQL built from client values | [`reminders.js`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/backend/src/routes/reminders.js), [`cars.js`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/backend/src/routes/cars.js) (all values go through `?`) | read the queries |
 | S10-R6 | `.env` not on GitHub, app user is not root | [`.gitignore#L23-L25`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/.gitignore#L23-L25), [`backend/.env.example`](https://github.com/zaharie-radu-ioan/CarLog/blob/88c963321c38791d6eb8001940256748494cf7bf/backend/.env.example) | repo file list |
@@ -364,7 +365,7 @@ ana@carlog.local and bogdan@carlog.local, password parola123.
   nothing is decrypted. The hash is never sent back to the client.
 - **Tokens:** `POST /auth/login` and `POST /auth/register` (fields `nume`, `email`, `parola`) return a JWT
   signed with `JWT_SECRET`. The server refuses to start without a secret of at least 32 characters.
-- **Protected routes:** `/cars`, `/reminders` and `/documents` go through `requireAuth`, which checks the
+- **Protected routes:** `/cars`, `/reminders` and `/documents` (not `/types`, which is public) go through `requireAuth`, which checks the
   `Authorization: Bearer <token>` header. Without a valid token the answer is 401.
 - **Ownership:** every query has `AND user_id = ?` with `req.user.id`. Another user's car, deadline or
   document answers 404, not 403, so its existence is not confirmed. A `user_id` sent in the body is ignored.
@@ -373,6 +374,12 @@ ana@carlog.local and bogdan@carlog.local, password parola123.
 - **Frontend:** `AuthContext` keeps the current user, `ProtectedRoute` sends visitors to `/login` and back to
   the page they asked for, and the token is sent automatically by `api.js` (also when opening a document).
   After a refresh the session is checked with `GET /auth/me`; an expired token logs you out.
+
+**Categories and the automatic check.** The checker registers brand new users, who have no cars yet. So the
+categories of the guide are the deadline types (ITP, RCA, Road tax, Service): a table `types` that is the same
+for every user, read with `GET /types` (no token needed) and brought into every deadline with a JOIN
+(`typeName`). The car of a deadline is optional: a deadline can be added with an empty garage and linked to a
+car later. That is why the `sample` in `tw.json` has no `carId`.
 
 The token is kept in localStorage for simplicity. Any script that runs in the page could read it, which is
 why real apps prefer httpOnly cookies.
@@ -395,9 +402,9 @@ curl -s -w '  -> %{http_code}\n' -H "Authorization: Bearer $TOKEN" localhost:300
 | ------ | ----------- | ----------------- | ------------ |
 | S11-R1 | register creates an account; password stored only as a bcrypt hash | [`routes/auth.js#L28-L54`](./backend/src/routes/auth.js#L28-L54) | `SELECT email, password_hash FROM users` |
 | S11-R2 | wrong login returns 401 with a message that does not say what was wrong | [`routes/auth.js#L57-L73`](./backend/src/routes/auth.js#L57-L73) | wrong password, unknown email |
-| S11-R3 | protected route returns 401 without token | [`app.js#L24-L29`](./backend/src/app.js#L24-L29), [`middleware/auth.js`](./backend/src/middleware/auth.js) | curl without header |
-| S11-R4 | two users see different lists | [`routes/reminders.js#L46-L61`](./backend/src/routes/reminders.js#L46-L61), [`routes/cars.js#L71-L77`](./backend/src/routes/cars.js#L71-L77) (`req.user.id`) | log in as Ana, then Bogdan |
-| S11-R5 | another user's item gives 404 on read, update and delete | [`routes/reminders.js#L31-L44`](./backend/src/routes/reminders.js#L31-L44) (`loadReminder`), [`routes/cars.js#L56-L68`](./backend/src/routes/cars.js#L56-L68) (`loadCar`) | curl with Ana's token on reminder 9 and car 3 |
+| S11-R3 | protected route returns 401 without token | [`app.js#L25-L33`](./backend/src/app.js#L25-L33), [`middleware/auth.js`](./backend/src/middleware/auth.js) | curl without header |
+| S11-R4 | two users see different lists | [`routes/reminders.js#L46-L62`](./backend/src/routes/reminders.js#L46-L62), [`routes/cars.js#L71-L77`](./backend/src/routes/cars.js#L71-L77) (`req.user.id`) | log in as Ana, then Bogdan |
+| S11-R5 | another user's item gives 404 on read, update and delete | [`routes/reminders.js#L31-L43`](./backend/src/routes/reminders.js#L31-L43) (`loadReminder`), [`routes/cars.js#L56-L68`](./backend/src/routes/cars.js#L56-L68) (`loadCar`) | curl with Ana's token on reminder 9 and car 3 |
 | S11-R6 | user_id comes only from req.user.id | [`routes/reminders.js`](./backend/src/routes/reminders.js), [`routes/cars.js`](./backend/src/routes/cars.js), [`routes/documents.js`](./backend/src/routes/documents.js) | search for `DEMO_USER_ID`, `req.body.user_id` |
 | S11-R7 | refresh keeps the session, logout closes it | [`AuthContext.jsx#L18-L26`](./frontend/src/auth/AuthContext.jsx#L18-L26), [`Layout.jsx#L61`](./frontend/src/components/Layout.jsx#L61) | refresh, then Log out |
 | S11-R8 | README Stage 11 section + AI log | [`README.md#stage-11-authentication`](./README.md#stage-11-authentication), [`etapa-11.md`](./ai-log/etapa-11.md) | read |
