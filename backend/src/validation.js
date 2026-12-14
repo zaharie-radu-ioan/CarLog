@@ -1,4 +1,3 @@
-
 export const TYPES = ["itp", "rca", "rovinieta", "revizie"];
 export const FUELS = ["petrol", "diesel", "hybrid", "electric", "lpg"];
 export const DOC_KINDS = ["registration", "civ", "insurance", "itp", "road_tax", "invoice", "other"];
@@ -117,8 +116,11 @@ export function validateReminder(body, { partial = false, current = null } = {})
     }
   }
 
+  // Optional: missing or null means a deadline without a car.
   // Only the format is checked here; the route checks that the car exists and is yours
-  if (!partial || body.carId !== undefined) {
+  if (body.carId === undefined || body.carId === null || body.carId === "") {
+    if (!partial || body.carId !== undefined) data.car_id = null;
+  } else {
     const carId = typeof body.carId === "number" ? parseId(body.carId) : null;
     if (!carId) {
       errors.push("carId must be the id of one of your cars");

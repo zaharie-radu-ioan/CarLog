@@ -39,11 +39,11 @@ export default function ReminderForm({
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
 
-  // Until the user picks a car, the first car from the server is selected
-  const selectedCar = carId || (cars.length > 0 ? String(cars[0].id) : "");
+  // "" means no car. On the car page (lockCar) it is always that car.
+  const selectedCar = lockCar && cars.length > 0 ? String(cars[0].id) : carId;
   const car = cars.find((c) => String(c.id) === selectedCar);
   // A title suggestion, e.g. "ITP Dacia Logan"
-  const suggestion = car ? `${TYPE_LABELS[type]} ${car.name}` : "";
+  const suggestion = car ? `${TYPE_LABELS[type]} ${car.name}` : TYPE_LABELS[type];
   // A saved date in the past can stay as it is, a new one cannot
   const minDate = initial.expires && initial.expires < todayISO() ? initial.expires : todayISO();
 
@@ -51,7 +51,6 @@ export default function ReminderForm({
     const t = title.trim();
     if (t === "") return "The title is required.";
     if (t.length > LIMITS.titleMax) return `The title has at most ${LIMITS.titleMax} characters.`;
-    if (selectedCar === "") return "Pick a car. Add one in the garage first.";
     const dateError = checkFutureDate(expires, initial.expires);
     if (dateError) return dateError;
     if (cost !== "") {
@@ -78,7 +77,7 @@ export default function ReminderForm({
       await onSubmit({
         title: title.trim(),
         type,
-        carId: Number(selectedCar),
+        carId: selectedCar === "" ? null : Number(selectedCar),
         expires,
         done,
         notes: notes.trim(),
@@ -132,10 +131,10 @@ export default function ReminderForm({
             name="car"
             value={selectedCar}
             onChange={(e) => setCarId(e.target.value)}
-            disabled={cars.length === 0 || lockCar}
+            disabled={lockCar}
             data-testid="form-carId"
           >
-            {cars.length === 0 && <option value="">No cars in the garage</option>}
+            {!lockCar && <option value="">No car</option>}
             {cars.map((c) => (
               <option key={c.id} value={c.id}>{c.name}, {c.plate}</option>
             ))}
@@ -232,7 +231,7 @@ export default function ReminderForm({
         </p>
       )}
 
-      <button className={styles.button} type="submit" disabled={sending || cars.length === 0} data-testid="form-submit">
+      <button className={styles.button} type="submit" disabled={sending} data-testid="form-submit">
         {sending ? "Saving..." : submitLabel}
       </button>
       {onCancel && (

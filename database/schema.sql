@@ -9,6 +9,7 @@ USE carlog;
 DROP TABLE IF EXISTS documents;
 DROP TABLE IF EXISTS reminders;
 DROP TABLE IF EXISTS cars;
+DROP TABLE IF EXISTS types;
 DROP TABLE IF EXISTS users;
 
 -- Accounts. The password is saved only as a bcrypt hash, never as text.
@@ -40,13 +41,28 @@ CREATE TABLE cars (
   CONSTRAINT uq_cars_user_vin UNIQUE (user_id, vin)
 );
 
+-- The categories of a deadline. The same for every user, so they have no user_id.
+-- code must match backend/src/validation.js (TYPES) and frontend/src/constants.js.
+CREATE TABLE types (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  code VARCHAR(20) NOT NULL UNIQUE,
+  name VARCHAR(50) NOT NULL
+);
+
+INSERT INTO types (id, code, name) VALUES
+  (1, 'itp', 'ITP'),
+  (2, 'rca', 'RCA'),
+  (3, 'rovinieta', 'Road tax'),
+  (4, 'revizie', 'Service');
+
 -- Deadlines and services. Deleting a car deletes its deadlines too.
+-- car_id can be NULL: a deadline that is not tied to a car yet.
 CREATE TABLE reminders (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id INT UNSIGNED NOT NULL,
-  car_id INT UNSIGNED NOT NULL,
+  car_id INT UNSIGNED NULL,
   title VARCHAR(100) NOT NULL,
-  type ENUM('itp', 'rca', 'rovinieta', 'revizie') NOT NULL,
+  type VARCHAR(20) NOT NULL,
   expires DATE NOT NULL,
   done BOOLEAN NOT NULL DEFAULT FALSE,
   notes VARCHAR(500) NULL,
@@ -56,6 +72,8 @@ CREATE TABLE reminders (
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
   CONSTRAINT fk_reminders_car
     FOREIGN KEY (car_id) REFERENCES cars (id) ON DELETE CASCADE,
+  CONSTRAINT fk_reminders_type
+    FOREIGN KEY (type) REFERENCES types (code),
   INDEX idx_reminders_user (user_id)
 );
 

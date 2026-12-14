@@ -99,13 +99,13 @@ export default function RemindersPage() {
       <section className="panel" id="add" aria-labelledby="add-title">
         <h2 className="section-title" id="add-title">Add a deadline</h2>
 
-        {!loading && cars.length === 0 ? (
+        {/* A deadline can be added even with an empty garage (it stays without a car) */}
+        {!loading && cars.length === 0 && (
           <p className="empty" data-testid="no-cars">
-            Your garage is empty. <Link to="/garage">Add your first car</Link>, then come back to add its deadlines.
+            Your garage is empty. <Link to="/garage">Add a car</Link> to link your deadlines to it.
           </p>
-        ) : (
-          <ReminderForm cars={cars} onSubmit={handleAdd} />
         )}
+        <ReminderForm cars={cars} onSubmit={handleAdd} />
       </section>
 
       <section className="panel" id="list" aria-labelledby="list-title">

@@ -5,6 +5,7 @@ import carsRouter from "./routes/cars.js";
 import remindersRouter from "./routes/reminders.js";
 import documentsRouter from "./routes/documents.js";
 import authRouter from "./routes/auth.js";
+import typesRouter from "./routes/types.js";
 import { requireAuth } from "./middleware/auth.js";
 import { MAX_FILE_SIZE } from "./upload.js";
 
@@ -27,6 +28,7 @@ app.use("/auth", authRouter);
 app.use("/cars", requireAuth, carsRouter);
 app.use("/reminders", requireAuth, remindersRouter);
 app.use("/documents", requireAuth, documentsRouter);
+app.use("/types", requireAuth, typesRouter);
 
 // Unknown route
 app.use((req, res) => {

@@ -113,7 +113,8 @@ export default function ReminderDetailPage() {
           <h2 className={styles.title} data-testid="detail-title">
             {reminder.title}
           </h2>
-          <span className={`badge ${TYPE_BADGES[reminder.type]}`}>{TYPE_LABELS[reminder.type]}</span>
+          {/* typeName comes from the JOIN with the types table */}
+          <span className={`badge ${TYPE_BADGES[reminder.type]}`}>{reminder.typeName ?? TYPE_LABELS[reminder.type]}</span>
         </div>
 
         {/* The big number, like on the card */}
@@ -142,8 +143,14 @@ export default function ReminderDetailPage() {
         {/* carName and carPlate come from the server, through the JOIN with cars */}
         <dt>Car</dt>
         <dd>
-          <Link to={`/cars/${reminder.carId}`}>{reminder.carName}</Link>
-          <span className={styles.plate}>{reminder.carPlate}</span>
+          {reminder.carId === null ? (
+            "No car"
+          ) : (
+            <>
+              <Link to={`/cars/${reminder.carId}`}>{reminder.carName}</Link>
+              <span className={styles.plate}>{reminder.carPlate}</span>
+            </>
+          )}
         </dd>
 
         {car && (

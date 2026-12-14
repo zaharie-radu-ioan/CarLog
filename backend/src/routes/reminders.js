@@ -7,13 +7,14 @@ const router = Router();
 // Ownership rule: every query filters by req.user.id,
 // the id from the token, never by a user_id sent by the client.
 
-// LEFT JOIN with cars, so every deadline comes with the name and plate of its car.
+// JOIN with types (the category name) and LEFT JOIN with cars (a deadline may have no car).
 // The column aliases (carId, carName...) are the field names the frontend uses.
 const SELECT_REMINDER = `
-  SELECT r.id, r.title, r.type, r.expires, r.done, r.notes, r.cost,
+  SELECT r.id, r.title, r.type, t.name AS typeName, r.expires, r.done, r.notes, r.cost,
          r.car_id AS carId, c.name AS carName, c.plate AS carPlate,
          r.created_at AS createdAt
   FROM reminders r
+  JOIN types t ON t.code = r.type
   LEFT JOIN cars c ON c.id = r.car_id
 `;
 
@@ -72,7 +73,8 @@ router.post("/", async (req, res) => {
   if (errors.length > 0) {
     return res.status(400).json({ error: errors.join("; ") });
   }
-  if (!(await userOwnsCar(data.car_id, req.user.id))) {
+  // A deadline without a car is allowed; a car that is not yours is not
+  if (data.car_id !== null && !(await userOwnsCar(data.car_id, req.user.id))) {
     return res.status(400).json({ error: "Car not found" });
   }
 
@@ -82,7 +84,7 @@ router.post("/", async (req, res) => {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       req.user.id,
-      data.car_id,
+      data.car_id ?? null,
       data.title,
       data.type,
       data.expires,
@@ -91,7 +93,7 @@ router.post("/", async (req, res) => {
       data.cost ?? null,
     ],
   );
-  // Read it back with the JOIN, so the answer also has the car name
+  // Read it back with the JOIN, so the answer also has the car and category name
   res.status(201).json(await getReminder(result.insertId, req.user.id));
 });
 
@@ -105,7 +107,7 @@ router.patch("/:id", async (req, res) => {
   if (errors.length > 0) {
     return res.status(400).json({ error: errors.join("; ") });
   }
-  if (data.car_id !== undefined && !(await userOwnsCar(data.car_id, req.user.id))) {
+  if (data.car_id && !(await userOwnsCar(data.car_id, req.user.id))) {
     return res.status(400).json({ error: "Car not found" });
   }
 
